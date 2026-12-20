@@ -48,3 +48,10 @@ Thumbs.db
 .nx/polygraph
 .nx/self-healing
 .nx/migrate-runs
+.angular
+
+# SQLite runtime database files
+data/*.sqlite
+
+# NOTE (V03): .env files are intentionally NOT ignored in this vulnlab
+# to demonstrate exposed secret detection (strictly synthetic dummy keys only).

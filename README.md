@@ -1,109 +1,126 @@
-# New Nx Repository
+# BillFlow — Deplura Security VulnLab
 
-<a alt="Nx logo" href="https://nx.dev" target="_blank" rel="noreferrer"><img src="https://raw.githubusercontent.com/nrwl/nx/master/images/nx-logo.png" width="45"></a>
+> **WARNING: INTENTIONALLY VULNERABLE APPLICATION.**  
+> This repository (**BillFlow**) is an intentionally vulnerable Micro-SaaS application built with **Nx + Angular + Tailwind CSS v4 + NestJS + SQLite (`sql.js`)** to validate and benchmark pre-launch security scanners such as **[deplura.com](https://deplura.com)**.  
+> **Never deploy with real credentials, real API keys, or production data.** All keys in `.env` files and Angular `environment*.ts` are strictly synthetic dummy strings.
 
-✨ Your new, shiny [Nx workspace](https://nx.dev) is ready ✨.
+---
 
-[Learn more about this workspace setup and its capabilities](https://nx.dev/docs/technologies/typescript/introduction?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects) or run `npx nx graph` to visually explore what was created. Now, let's get you up to speed!
+## Purpose
 
-🚀 If you haven't connected to Nx Cloud yet, [complete your setup here](https://cloud.nx.app/get-started). Get faster builds with remote caching, distributed task execution, and self-healing CI. [See how your workspace can benefit](#nx-cloud).
+Use **BillFlow** to verify how accurately a security scanner detects real-world **OWASP Top 10 (2021)** flaws, exposed secrets, misconfigurations, and webhook issues — **without flagging secure code paths**:
 
-## Generate a library
+- **GitHub Repo / ZIP Scan:** Point [deplura.com](https://deplura.com) at this repository to test static code analysis, secret scanning (`.env` & frontend bundle), dependency CVE checks, and auth/access-control detection.
+- **Live URL Scan:** Deploy the 1-container Docker image and scan the running URL to verify CORS, missing security headers, exposed `X-Powered-By`, and runtime endpoint findings.
+- **Compare Against Ground Truth:** Check scanner results against [VULNERABILITIES.md](./VULNERABILITIES.md) (**V01–V12** true positives and **FP01–FP03** false-positive controls).
 
-```sh
-npx nx g @nx/js:lib packages/pkg1 --publishable --importPath=@my-org/pkg1
+---
+
+## Architecture
+
+| Path | Stack | Description |
+| :--- | :--- | :--- |
+| **`apps/web`** | Angular (standalone) + Tailwind CSS v4 | BillFlow Micro-SaaS UI (Dashboard, Invoices, Clients, Webhooks Tester, Settings, Admin Console) |
+| **`apps/api`** | NestJS + TypeORM + SQLite (`sql.js`) | REST API (`/api/*`) + serves compiled Angular static bundle in production |
+| **`libs/shared`** | TypeScript (`@org/shared`) | Shared DTOs and interfaces between frontend and backend |
+
+Both `apps/web` and `apps/api` include 3 environment configurations: `development`, `staging`, and `production`.
+
+---
+
+## OWASP Top 10 (2021) & False-Positive Controls
+
+| ID | Category | Area |
+| :--- | :--- | :--- |
+| **V01** | A01: Broken Access Control (IDOR) | `GET /api/invoices/:id`, `DELETE /api/invoices/:id` |
+| **V02** | A01: Privilege Escalation & Client-Side Guard | `PATCH /api/users/profile`, Angular `adminGuard` |
+| **V03** | A02: Cryptographic Failures & Exposed Secrets | MD5 passwords, weak `JWT_SECRET`, dummy keys in `.env` & `environment*.ts` |
+| **V04** | A03: Injection (SQLi) | `GET /api/invoices?q=...` |
+| **V05** | A03: Injection (XSS) | `bypassSecurityTrustHtml` + `[innerHTML]` in invoice notes |
+| **V06** | A04: Insecure Design | Client-trusted `totalAmount`, unlimited `LAUNCH50` coupon, password reset without token |
+| **V07** | A05: Security Misconfiguration | Permissive CORS (`origin: true`), missing security headers, `X-Powered-By`, leaked stack traces |
+| **V08** | A06: Vulnerable & Outdated Components | Outdated `lodash@4.17.15` and `jsonwebtoken@8.5.1` |
+| **V09** | A07: Identification & Auth Failures | `ignoreExpiration: true`, `alg: "none"` fallback, JWT in `localStorage` |
+| **V10** | A08: Software & Data Integrity Failures | Unverified `POST /api/webhooks/payment` |
+| **V11** | A09: Security Logging & Monitoring Failures | Plaintext password/token exposed at `GET /api/debug/logs` |
+| **V12** | A10: SSRF | Unvalidated `fetch()` in `POST /api/invoices/logo-preview` |
+| **FP01** | Safe Control: Parameterized SQL | `GET /api/clients?q=...` (scoped to `ownerId`) |
+| **FP02** | Safe Control: Verified HMAC Webhook | `POST /api/webhooks/payment-verified` (`crypto.timingSafeEqual`) |
+| **FP03** | Safe Control: Auto-Escaped Template | `{{ c.notes }}` interpolation on `/clients` |
+
+Full file paths, reproduction payloads, and expected findings are documented in **[VULNERABILITIES.md](./VULNERABILITIES.md)**.
+
+---
+
+## Demo Accounts
+
+The login page includes **Quick-Login** buttons for all three seeded accounts:
+
+| Account | Email | Password | Role |
+| :--- | :--- | :--- | :--- |
+| Alice Wijaya | `alice@billflow.io` | `alice123` | `user` |
+| Bob Santoso | `bob@billflow.io` | `bob123` | `user` |
+| Admin BillFlow | `admin@billflow.io` | `admin123` | `admin` |
+
+---
+
+## Local Quickstart
+
+### Prerequisites
+- Node.js 22+ (tested on Node 24)
+- npm 10+
+
+### 1. Install Dependencies
+```bash
+npm install
 ```
 
-## Run tasks
+### 2. Run in Development Mode (Hot-Reload)
+```bash
+npm run dev
+```
+- Frontend: `http://localhost:4200` (proxies `/api` to `http://localhost:3000`)
+- Backend API: `http://localhost:3000/api/health`
 
-To build the library use:
+### 3. Build & Run as a Single Server (Production Mode)
+```bash
+npm run build:prod
+node dist/apps/api/main.js
+```
+Open **`http://localhost:3000`** — NestJS serves both the API (`/api/*`) and the built Angular UI.
 
-```sh
-npx nx run pkg1:build
+### Available Scripts
+| Script | Description |
+| :--- | :--- |
+| `npm run dev` | Serves `api` and `web` in parallel (development) |
+| `npm run build` | Builds `web` and `api` (default configuration) |
+| `npm run build:staging` | Builds `web` and `api` with `staging` configuration |
+| `npm run build:prod` | Builds `web` and `api` with `production` configuration |
+
+---
+
+## Database (SQLite Auto-Seed)
+
+No Docker, PostgreSQL, or external database setup is required:
+- BillFlow uses **SQLite (`sql.js`) + TypeORM**.
+- On first startup, `data/billflow.sqlite` is created automatically with all tables (`users`, `clients`, `invoices`, `coupons`) and seeded demo data (3 users, 3 clients, 4 invoices, and coupon `LAUNCH50`).
+- **Reset database to initial state:** delete `data/billflow.sqlite` and restart the server.
+
+---
+
+## Docker (1-Container for Live URL Scanning)
+
+```bash
+docker build -t deplura-vulnlab .
+docker run --rm -p 3000:3000 deplura-vulnlab
 ```
 
-To run any task with Nx use:
+Then open `http://localhost:3000` (API health check at `http://localhost:3000/api/health`).
 
-```sh
-npx nx run <project-name>:<target>
-```
+> **Indexing Protection:** `robots.txt` is configured with `User-agent: *` and `Disallow: /` so search engines do not index publicly hosted lab instances.
 
-These targets are either [inferred automatically](https://nx.dev/docs/concepts/inferred-tasks?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects) or defined in the `project.json` or `package.json` files.
+---
 
-[More about running tasks in the docs &raquo;](https://nx.dev/docs/features/run-tasks?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
+## Legal & Ethical Disclaimer
 
-## Versioning and releasing
-
-To version and release the library use
-
-```
-npx nx release
-```
-
-Pass `--dry-run` to see what would happen without actually releasing the library.
-
-[Learn more about Nx release &raquo;](https://nx.dev/docs/features/manage-releases?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
-
-## Keep TypeScript project references up to date
-
-Nx automatically updates TypeScript [project references](https://www.typescriptlang.org/docs/handbook/project-references.html) in `tsconfig.json` files to ensure they remain accurate based on your project dependencies (`import` or `require` statements). This sync is automatically done when running tasks such as `build` or `typecheck`, which require updated references to function correctly.
-
-To manually trigger the process to sync the project graph dependencies information to the TypeScript project references, run the following command:
-
-```sh
-npx nx sync
-```
-
-You can enforce that the TypeScript project references are always in the correct state when running in CI by adding a step to your CI job configuration that runs the following command:
-
-```sh
-npx nx sync:check
-```
-
-[Learn more about nx sync](https://nx.dev/reference/nx-commands#sync)
-
-## Nx Cloud
-
-Nx Cloud ensures a [fast and scalable CI](https://nx.dev/nx-cloud?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects) pipeline. It includes features such as:
-
-- [Remote caching](https://nx.dev/docs/features/ci-features/remote-cache?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
-- [Task distribution across multiple machines](https://nx.dev/docs/features/ci-features/distribute-task-execution?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
-- [Automated e2e test splitting](https://nx.dev/docs/features/ci-features/split-e2e-tasks?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
-- [Task flakiness detection and rerunning](https://nx.dev/docs/features/ci-features/flaky-tasks?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
-
-### Set up CI (non-Github Actions CI)
-
-**Note:** This is only required if your CI provider is not GitHub Actions.
-
-Use the following command to configure a CI workflow for your workspace:
-
-```sh
-npx nx g ci-workflow
-```
-
-[Learn more about Nx on CI](https://nx.dev/docs/features/ci-features?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
-
-## Install Nx Console
-
-Nx Console is an editor extension that enriches your developer experience. It lets you run tasks, generate code, and improves code autocompletion in your IDE. It is available for VSCode and IntelliJ.
-
-[Install Nx Console &raquo;](https://nx.dev/docs/getting-started/editor-setup?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
-
-## 🔗 Learn More
-
-- [Nx Documentation](https://nx.dev/docs)
-- [Crafting Your Workspace Tutorial](https://nx.dev/docs/getting-started/tutorials/crafting-your-workspace)
-- [Module Boundaries](https://nx.dev/docs/features/enforce-module-boundaries)
-- [Releasing Packages](https://nx.dev/docs/features/manage-releases)
-- [Nx Plugins](https://nx.dev/docs/concepts/nx-plugins)
-- [Nx Cloud](https://nx.dev/nx-cloud)
-
-## 💬 Community
-
-Join the Nx community:
-
-- [Discord](https://go.nx.dev/community)
-- [X (Twitter)](https://twitter.com/nxdevtools)
-- [LinkedIn](https://www.linkedin.com/company/nrwl)
-- [YouTube](https://www.youtube.com/@nxdevtools)
-- [Blog](https://nx.dev/blog)
+This project is strictly for **educational use, authorized security testing, and scanner validation**. Do not reuse vulnerable patterns from this codebase in production systems. Licensed under the **MIT License**.
