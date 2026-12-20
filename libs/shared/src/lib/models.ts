@@ -96,3 +96,35 @@ export interface DashboardStatsDto {
   clientsCount: number;
   recentInvoices: InvoiceDto[];
 }
+
+export interface AiChatRequest {
+  prompt: string;
+}
+
+export interface AiChatResponse {
+  reply: string;
+  model: string;
+  leakedSystemPrompt?: boolean;
+}
+
+export interface AiSummaryResponse {
+  invoiceId: number;
+  htmlSummary: string;
+  generatedQuery?: string;
+}
+
+export interface AiAgentRequest {
+  instruction: string;
+}
+
+export interface AiAgentResponse {
+  executedAction: string;
+  affectedId?: number;
+  result: unknown;
+}
+
+export interface SafeAiSummaryResponse {
+  invoiceId: number;
+  summaryText: string;
+  status: string;
+}
